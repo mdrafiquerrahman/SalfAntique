@@ -1,17 +1,18 @@
 "use client";
 import { useState } from "react";
-import { products } from "../data/products";
+import { products as fallbackProducts, type Product } from "../data/products";
 import ProductCard from "./ProductCard";
 import Link from "next/link";
 import { motion } from "framer-motion";
 
-export default function NewArrivals() {
+export default function NewArrivals({ products: liveProducts }: { products?: Product[] }) {
   const [activeTab, setActiveTab] = useState("new");
+  const source = liveProducts && liveProducts.length > 0 ? liveProducts : fallbackProducts;
   
   // Filter products based on active tab
   const filteredProducts = activeTab === "ready" 
-    ? products.filter(p => p.isReadyToShip).slice(0, 4)
-    : [...products].reverse().slice(0, 4);
+    ? source.filter(p => p.isReadyToShip).slice(0, 4)
+    : [...source].reverse().slice(0, 4);
 
   return (
     <section className="bg-white py-12 md:py-24">

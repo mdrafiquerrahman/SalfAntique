@@ -1,7 +1,9 @@
 import GalleryGrid from "@/components/GalleryGrid";
-import { use } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { getActiveProducts } from "@/lib/supabase/data";
+
+export const dynamic = "force-dynamic";
 
 const collectionTypes = [
   { key: "antique", label: "Antique", image: "/necklace-amber-disc.jpg" },
@@ -11,12 +13,15 @@ const collectionTypes = [
   { key: "short-necklace", label: "Short Necklaces", image: "/necklace-coral-turquoise.jpg" },
 ];
 
-export default function CollectionsPage({
+export default async function CollectionsPage({
   searchParams,
 }: {
   searchParams: Promise<{ category?: string }>;
 }) {
-  const resolvedParams = use(searchParams);
+  const [resolvedParams, products] = await Promise.all([
+    searchParams,
+    getActiveProducts(),
+  ]);
   const category = resolvedParams.category;
 
   return (
@@ -24,11 +29,13 @@ export default function CollectionsPage({
       <div className="mx-auto max-w-7xl px-4 lg:px-8">
         <div className="mb-12">
           <h1 className="font-serif text-3xl lg:text-4xl text-gray-900 tracking-wide uppercase italic">
-            {category ? `${category.charAt(0).toUpperCase() + category.slice(1)} Collection` : "Our Collections"}
+            {category
+              ? `${category.charAt(0).toUpperCase() + category.slice(1)} Collection`
+              : "Our Collections"}
           </h1>
           <div className="mt-4 h-px w-20 bg-brilliant-green opacity-30"></div>
           <p className="mt-6 text-gray-600 font-serif italic max-w-2xl">
-            {category 
+            {category
               ? `Exploring our curated selection of rare ${category} treasures, each with its own story and timeless elegance.`
               : "Explore our curated selection of rare antique treasures, each with its own story and timeless elegance."}
           </p>
@@ -41,7 +48,7 @@ export default function CollectionsPage({
               key={item.key}
               href={`/collections?category=${item.key}`}
               className={`relative group overflow-hidden rounded-xl aspect-[3/2] shadow-sm hover:shadow-md transition-all ${
-                category === item.key ? 'ring-2 ring-offset-2 ring-[#5d735d]' : ''
+                category === item.key ? "ring-2 ring-offset-2 ring-[#5d735d]" : ""
               }`}
             >
               <Image
@@ -60,9 +67,9 @@ export default function CollectionsPage({
             </Link>
           ))}
         </div>
-        
+
         <div className="mt-16">
-          <GalleryGrid category={category} key={category || 'all'} />
+          <GalleryGrid category={category} products={products} key={category || "all"} />
         </div>
       </div>
     </main>

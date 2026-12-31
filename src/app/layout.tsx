@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import { Inter, Cormorant_Garamond } from "next/font/google";
+import { headers } from "next/headers";
 import "./globals.css";
-import TransitionLayout from "../components/TransitionLayout";
-import NavBar from "../components/NavBar";
-import ContactFooter from "../components/ContactFooter";
-import AppointmentBot from "../components/AppointmentBot";
-import CartDrawer from "../components/CartDrawer";
+import StorefrontChrome from "../components/StorefrontChrome";
 import { CartProvider } from "../context/CartContext";
 import { WishlistProvider } from "../context/WishlistContext";
+import { getSiteSettings } from "@/lib/supabase/data";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -22,16 +20,55 @@ const cormorant = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "Ethenic Glitz - Imitation Jewellery",
+  metadataBase: new URL("https://ethenicglitz.com"),
+  title: {
+    default: "Ethenic Glitz - Imitation Jewellery",
+    template: "%s | Ethenic Glitz",
+  },
   description:
     "Discover statement imitation jewellery with heritage-inspired designs and ornate craftsmanship.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: "https://ethenicglitz.com",
+    siteName: "Ethenic Glitz",
+    title: "Ethenic Glitz - Imitation Jewellery",
+    description:
+      "Discover statement imitation jewellery with heritage-inspired designs and ornate craftsmanship.",
+    images: [
+      {
+        url: "/ethenic-glitz-logo.png",
+        alt: "Ethenic Glitz",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Ethenic Glitz - Imitation Jewellery",
+    description:
+      "Discover statement imitation jewellery with heritage-inspired designs and ornate craftsmanship.",
+    images: ["/ethenic-glitz-logo.png"],
+  },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const [headerStore, settings] = await Promise.all([
+    headers(),
+    getSiteSettings().catch(() => ({ announcement_text: "" })),
+  ]);
+  const host = (headerStore.get("host") || "").toLowerCase();
+  const isAdminHost =
+    host === "admin.ethenicglitz.com" ||
+    host.startsWith("admin.localhost") ||
+    host.startsWith("admin.");
+
   return (
     <html lang="en">
       <body
@@ -39,13 +76,12 @@ export default function RootLayout({
       >
         <CartProvider>
           <WishlistProvider>
-            <NavBar />
-            <CartDrawer />
-            <main className="pt-[56px] lg:pt-[130px]">
-              <TransitionLayout>{children}</TransitionLayout>
-            </main>
-            <ContactFooter />
-            <AppointmentBot />
+            <StorefrontChrome
+              announcementText={settings.announcement_text}
+              isAdminHost={isAdminHost}
+            >
+              {children}
+            </StorefrontChrome>
           </WishlistProvider>
         </CartProvider>
       </body>

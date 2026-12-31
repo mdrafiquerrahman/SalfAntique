@@ -1,7 +1,7 @@
 "use client";
 import { motion } from "framer-motion";
 import ProductCard from "./ProductCard";
-import { products } from "../data/products";
+import { products as fallbackProducts, type Product } from "../data/products";
 
 const container = {
   hidden: { opacity: 0 },
@@ -20,10 +20,11 @@ interface GalleryGridProps {
   era?: string;
   category?: string;
   sort?: string;
+  products?: Product[];
 }
 
-export default function GalleryGrid({ era, category, sort }: GalleryGridProps) {
-  let filteredProducts = [...products];
+export default function GalleryGrid({ era, category, sort, products: liveProducts }: GalleryGridProps) {
+  let filteredProducts = [...(liveProducts && liveProducts.length > 0 ? liveProducts : fallbackProducts)];
 
   if (era) {
     filteredProducts = filteredProducts.filter(

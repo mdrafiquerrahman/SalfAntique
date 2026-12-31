@@ -1,5 +1,15 @@
-export type Era = "Victorian" | "Art Deco" | "Edwardian" | "Georgian" | "Retro";
-export type Category = "necklace" | "earrings" | "bangles" | "rings" | "pendants" | "bridal" | "bracelets" | "choker" | "long-necklace";
+export type Era = "Victorian" | "Art Deco" | "Edwardian" | "Georgian" | "Retro" | (string & {});
+export type Category =
+  | "necklace"
+  | "earrings"
+  | "bangles"
+  | "rings"
+  | "pendants"
+  | "bridal"
+  | "bracelets"
+  | "choker"
+  | "long-necklace"
+  | (string & {});
 
 export interface Gemstone {
   name: string;
@@ -22,6 +32,7 @@ export interface Product {
   category: Category;
   era: Era;
   price: number;
+  compareAtPrice?: number | null;
   currency: "INR";
   story: string;
   curatorNote?: string;
@@ -31,6 +42,7 @@ export interface Product {
   hallmarkImage?: string;
   timeline: EraTimeline[];
   isReadyToShip?: boolean;
+  stockQuantity?: number;
   specs: {
     metal: string;
     weight: string;

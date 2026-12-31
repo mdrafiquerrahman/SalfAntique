@@ -1,4 +1,4 @@
-import { products } from "@/data/products";
+import { getActiveProducts } from "@/lib/supabase/data";
 import ProductCard from "@/components/ProductCard";
 import Link from "next/link";
 
@@ -9,7 +9,10 @@ export default async function SearchPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const resolvedParams = await searchParams;
+  const [resolvedParams, products] = await Promise.all([
+    searchParams,
+    getActiveProducts(),
+  ]);
   const rawQuery = resolvedParams.q;
   const query = typeof rawQuery === "string" ? rawQuery : Array.isArray(rawQuery) ? rawQuery[0] : "";
 
@@ -20,11 +23,15 @@ export default async function SearchPage({
       product.era,
       product.story,
       product.curatorNote,
+      product.category,
       product.specs?.metal,
       product.specs?.origin,
       ...(product.gemstones?.map((g) => g.name) || []),
-    ].filter(Boolean).join(" ").toLowerCase();
-    
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
     return searchStr.includes(query.toLowerCase());
   });
 
@@ -49,12 +56,14 @@ export default async function SearchPage({
           </div>
         ) : (
           <div className="text-center py-32 border border-gray-100 bg-white shadow-sm">
-            <p className="text-gray-400 font-serif text-xl italic">No treasures found matching your search</p>
+            <p className="text-gray-400 font-serif text-xl italic">
+              No treasures found matching your search
+            </p>
             <p className="mt-4 text-[10px] font-bold tracking-[0.3em] text-gray-400 uppercase">
               Try different keywords or browse our collections
             </p>
-            <Link 
-              href="/" 
+            <Link
+              href="/"
               className="mt-12 inline-block bg-brilliant-green px-10 py-3 text-[11px] font-bold tracking-[0.2em] text-white uppercase hover:bg-opacity-90 transition-all"
             >
               Return Home

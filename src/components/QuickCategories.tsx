@@ -3,8 +3,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { useRef } from "react";
+import type { CategoryRecord } from "@/lib/types";
 
-const categories = [
+const defaultCategories = [
   {
     name: "Antique",
     image: "/necklace-coral.jpg",
@@ -32,7 +33,15 @@ const categories = [
   }
 ];
 
-export default function QuickCategories() {
+export default function QuickCategories({ categories: dbCategories }: { categories?: CategoryRecord[] }) {
+  const categories =
+    dbCategories && dbCategories.length > 0
+      ? dbCategories.map((c) => ({
+          name: c.name,
+          image: c.image || "/necklace-coral.jpg",
+          href: c.slug === "antique" ? "/jewelry?era=antique" : `/jewelry?category=${c.slug}`,
+        }))
+      : defaultCategories;
   const scrollRef = useRef<HTMLDivElement>(null);
   const isDown = useRef(false);
   const startX = useRef(0);

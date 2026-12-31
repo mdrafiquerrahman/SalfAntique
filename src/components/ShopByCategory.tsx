@@ -2,8 +2,9 @@
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
+import type { CategoryRecord } from "@/lib/types";
 
-const categories = [
+const defaultCategories = [
   {
     name: "Necklaces",
     image: "/necklace-coral-turquoise.jpg",
@@ -30,7 +31,16 @@ const categories = [
   }
 ];
 
-export default function ShopByCategory() {
+export default function ShopByCategory({ categories: dbCategories }: { categories?: CategoryRecord[] }) {
+  const categories =
+    dbCategories && dbCategories.length > 0
+      ? dbCategories.map((c) => ({
+          name: c.name,
+          image: c.image || "/necklace-coral.jpg",
+          href: `/jewelry?category=${c.slug}`,
+          count: c.countLabel || "Explore",
+        }))
+      : defaultCategories;
   return (
     <section className="py-24 bg-white">
       <div className="mx-auto max-w-7xl px-4 sm:px-8">

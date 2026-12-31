@@ -140,6 +140,11 @@ export default function ProductCard({ product }: { product: Product }) {
               maximumFractionDigits: 0
             }).format(product.price)}
           </span>
+          {product.compareAtPrice && product.compareAtPrice > product.price ? (
+            <span className="text-[12px] text-gray-400 line-through font-sans">
+              ₹{product.compareAtPrice.toLocaleString('en-IN')}
+            </span>
+          ) : null}
         </div>
       </Link>
     </motion.div>
