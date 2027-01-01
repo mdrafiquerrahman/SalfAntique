@@ -1,8 +1,9 @@
-import { Resend } from "resend";
 import { NextResponse } from "next/server";
-import { escapeHtml, isNonEmptyString, isValidEmail } from "@/lib/security";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { escapeHtml, isNonEmptyString, isValidEmail } from "@/lib/security";
 import { getSupabasePublicConfig } from "@/lib/supabase/server";
+import { getSiteSettings } from "@/lib/supabase/data";
+import { isMailConfigured, sendMail } from "@/lib/mailer";
 
 type SupportRequestPayload = {
   purpose?: unknown;
@@ -58,30 +59,31 @@ export async function POST(request: Request) {
       }
     }
 
-    const apiKey = process.env.RESEND_API_KEY;
-    if (!apiKey) {
+    if (!isMailConfigured()) {
       if (savedToDb) {
         return NextResponse.json({ success: true });
       }
-      console.error("Missing RESEND_API_KEY in environment variables");
       return NextResponse.json(
-        { error: "Email service not configured. Please add RESEND_API_KEY to your environment variables." },
+        { error: "Email service not configured." },
         { status: 500 }
       );
     }
 
-    const resend = new Resend(apiKey);
-    const fromAddress = process.env.RESEND_FROM_EMAIL || "Ethenic Glitz <onboarding@resend.dev>";
-    const toAddress = process.env.ADMIN_NOTIFICATION_EMAIL || "rafiquerrahman66@gmail.com";
+    const settings = await getSiteSettings().catch(() => null);
+    const adminEmail =
+      process.env.ADMIN_NOTIFICATION_EMAIL?.trim() ||
+      settings?.email?.trim() ||
+      process.env.GMAIL_USER?.trim() ||
+      "glitzethenic@gmail.com";
 
-    const { data, error } = await resend.emails.send({
-      from: fromAddress,
-      to: [toAddress], // Set ADMIN_NOTIFICATION_EMAIL / verified domain in production
+    const result = await sendMail({
+      to: adminEmail,
       replyTo: email,
       subject: `New Customer Support Request - ${name}`,
       html: `
         <div style="font-family: serif; padding: 20px; color: #1a1a15;">
           <h1 style="border-bottom: 1px solid #0f2d1f; padding-bottom: 10px; text-transform: uppercase;">New Support Request</h1>
+          <p><strong>Purpose:</strong> ${escapeHtml(purpose)}</p>
           <p><strong>Name:</strong> ${escapeHtml(name)}</p>
           <p><strong>Email:</strong> ${escapeHtml(email)}</p>
           <p><strong>Phone:</strong> ${escapeHtml(phone)}</p>
@@ -91,11 +93,11 @@ export async function POST(request: Request) {
       `,
     });
 
-    if (error) {
-      return NextResponse.json({ error }, { status: 500 });
+    if (!result.sent && !savedToDb) {
+      return NextResponse.json({ error: result.error || "Failed to send email." }, { status: 500 });
     }
 
-    return NextResponse.json({ data });
+    return NextResponse.json({ success: true });
   } catch (error) {
     return NextResponse.json({ error: (error as Error).message }, { status: 500 });
   }

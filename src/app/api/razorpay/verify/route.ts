@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
-import { Resend } from "resend";
-import { getActiveProducts } from "@/lib/supabase/data";
+import { getActiveProducts, getSiteSettings } from "@/lib/supabase/data";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { escapeHtml, isNonEmptyString, isValidEmail } from "@/lib/security";
+import { isMailConfigured, sendMail } from "@/lib/mailer";
 
 type VerifyItemInput = {
   slug?: unknown;
@@ -187,19 +187,17 @@ export async function POST(request: Request) {
       )
       .join("");
 
-    const apiKey = process.env.RESEND_API_KEY;
-    if (apiKey) {
+    if (isMailConfigured()) {
       try {
-        const resend = new Resend(apiKey);
-        const fromAddress = process.env.RESEND_FROM_EMAIL || "ETHENIC GLITZ <onboarding@resend.dev>";
-        const toAddress = process.env.ADMIN_NOTIFICATION_EMAIL || "rafiquerrahman66@gmail.com";
+        const settings = await getSiteSettings().catch(() => null);
+        const adminEmail =
+          process.env.ADMIN_NOTIFICATION_EMAIL?.trim() ||
+          settings?.email?.trim() ||
+          process.env.GMAIL_USER?.trim() ||
+          "glitzethenic@gmail.com";
 
-        await resend.emails.send({
-          from: fromAddress,
-          to: toAddress,
-          ...(customerEmail ? { replyTo: customerEmail } : {}),
-          subject: `Acquisition Confirmed${orderNumber ? ` - ${orderNumber}` : ""} - ETHENIC GLITZ`,
-          html: `
+        const subject = `Acquisition Confirmed${orderNumber ? ` - ${orderNumber}` : ""} - ETHENIC GLITZ`;
+        const emailHtml = `
             <div style="font-family: serif; background-color: #0a0a0a; color: #f5f5f5; padding: 40px; border: 1px solid #c5a059;">
               <h1 style="color: #c5a059; font-style: italic; border-bottom: 1px solid #c5a059; padding-bottom: 20px;">Acquisition Confirmed</h1>
               <p>Dear ${escapeHtml(customerName)},</p>
@@ -234,8 +232,36 @@ export async function POST(request: Request) {
               </p>
               <p style="font-style: italic; color: #c5a059;">Thank you for preserving history with ETHENIC GLITZ.</p>
             </div>
-          `,
-        });
+          `;
+
+        // Using Gmail SMTP sends directly to both customer AND store admin!
+        if (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD && customerEmail) {
+          await Promise.all([
+            sendMail({
+              to: customerEmail,
+              subject,
+              html: emailHtml,
+              replyTo: adminEmail,
+            }),
+            ...(customerEmail.toLowerCase() !== adminEmail.toLowerCase()
+              ? [
+                  sendMail({
+                    to: adminEmail,
+                    subject: `[New Order] ${subject}`,
+                    html: emailHtml,
+                    replyTo: customerEmail,
+                  }),
+                ]
+              : []),
+          ]);
+        } else {
+          await sendMail({
+            to: adminEmail,
+            subject,
+            html: emailHtml,
+            ...(customerEmail ? { replyTo: customerEmail } : {}),
+          });
+        }
       } catch (emailError) {
         console.error("Failed to send confirmation email:", emailError);
       }
