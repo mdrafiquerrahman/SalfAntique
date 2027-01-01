@@ -6,8 +6,22 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
+import type { CategoryRecord } from "@/lib/types";
 
-export default function NavBar() {
+const defaultCategoryLinks = [
+  { name: "Necklaces Sets", href: "/jewelry?category=necklace" },
+  { name: "Choker Sets", href: "/jewelry?category=choker" },
+  { name: "Pendant Sets", href: "/jewelry?category=pendant" },
+  { name: "Earring Designs", href: "/jewelry?category=earrings" },
+  { name: "Bangles and Bracelets", href: "/jewelry?category=bangles" },
+  { name: "Long Necklace Sets", href: "/jewelry?category=long-necklace" },
+  { name: "Rings", href: "/jewelry?category=rings" },
+  { name: "Hair Accessories", href: "/jewelry?category=hair-accessories" },
+  { name: "Waistbands", href: "/jewelry?category=waistbands" },
+  { name: "Mangalsutra Collection", href: "/jewelry?category=mangalsutra" },
+];
+
+export default function NavBar({ navCategories = [] }: { navCategories?: CategoryRecord[] }) {
   const { cartCount, setIsCartOpen } = useCart();
   const { wishlistCount } = useWishlist();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -29,18 +43,13 @@ export default function NavBar() {
   const [activeMegaMenu, setActiveMegaMenu] = useState<string | null>(null);
 
   const categories = {
-    categories: [
-      { name: "Necklaces Sets", href: "/jewelry?category=necklace" },
-      { name: "Choker Sets", href: "/jewelry?category=choker" },
-      { name: "Pendant Sets", href: "/jewelry?category=pendant" },
-      { name: "Earring Designs", href: "/jewelry?category=earrings" },
-      { name: "Bangles and Bracelets", href: "/jewelry?category=bangles" },
-      { name: "Long Necklace Sets", href: "/jewelry?category=long-necklace" },
-      { name: "Rings", href: "/jewelry?category=rings" },
-      { name: "Hair Accessories", href: "/jewelry?category=hair-accessories" },
-      { name: "Waistbands", href: "/jewelry?category=waistbands" },
-      { name: "Mangalsutra Collection", href: "/jewelry?category=mangalsutra" },
-    ],
+    categories:
+      navCategories.length > 0
+        ? navCategories.map((c) => ({
+            name: c.name,
+            href: c.slug === "antique" ? "/jewelry?era=antique" : `/jewelry?category=${c.slug}`,
+          }))
+        : defaultCategoryLinks,
     collections: [
       { name: "All Collections", href: "/collections" },
       { name: "Antique", href: "/jewelry?era=antique" },

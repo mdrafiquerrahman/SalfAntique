@@ -5,7 +5,7 @@ import "./globals.css";
 import StorefrontChrome from "../components/StorefrontChrome";
 import { CartProvider } from "../context/CartContext";
 import { WishlistProvider } from "../context/WishlistContext";
-import { getSiteSettings } from "@/lib/supabase/data";
+import { getActiveCategories, getSiteSettings } from "@/lib/supabase/data";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -59,15 +59,21 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [headerStore, settings] = await Promise.all([
-    headers(),
-    getSiteSettings().catch(() => ({ announcement_text: "" })),
-  ]);
+  const headerStore = await headers();
   const host = (headerStore.get("host") || "").toLowerCase();
   const isAdminHost =
     host === "admin.ethenicglitz.com" ||
     host.startsWith("admin.localhost") ||
     host.startsWith("admin.");
+
+  const [settings, allCategories] = isAdminHost
+    ? [{ announcement_text: "" }, []]
+    : await Promise.all([
+        getSiteSettings().catch(() => ({ announcement_text: "" })),
+        getActiveCategories().catch(() => []),
+      ]);
+
+  const navCategories = allCategories.filter((c) => c.showInNav);
 
   return (
     <html lang="en">
@@ -79,6 +85,7 @@ export default async function RootLayout({
             <StorefrontChrome
               announcementText={settings.announcement_text}
               isAdminHost={isAdminHost}
+              navCategories={navCategories}
             >
               {children}
             </StorefrontChrome>

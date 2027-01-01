@@ -6,15 +6,18 @@ import ContactFooter from "./ContactFooter";
 import AppointmentBot from "./AppointmentBot";
 import CartDrawer from "./CartDrawer";
 import TransitionLayout from "./TransitionLayout";
+import type { CategoryRecord } from "@/lib/types";
 
 export default function StorefrontChrome({
   children,
   announcementText,
   isAdminHost = false,
+  navCategories = [],
 }: {
   children: React.ReactNode;
   announcementText?: string;
   isAdminHost?: boolean;
+  navCategories?: CategoryRecord[];
 }) {
   const pathname = usePathname();
   const isAdmin = isAdminHost || Boolean(pathname?.startsWith("/admin"));
@@ -25,7 +28,7 @@ export default function StorefrontChrome({
 
   return (
     <>
-      <NavBar />
+      <NavBar navCategories={navCategories} />
       <CartDrawer />
       <main className="pt-[56px] lg:pt-[130px]">
         {announcementText ? (
