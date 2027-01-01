@@ -17,14 +17,18 @@ export default async function AdminDashboardLayout({
     host.startsWith("admin.localhost") ||
     host.startsWith("admin.");
 
-  const { isAuthenticated, isAdmin, user } = await verifyAdminSession();
+  const { isAuthenticated, isAdmin, isOwner, user } = await verifyAdminSession();
 
   if (!isAuthenticated || !user || !isAdmin) {
     redirect(isSubdomain ? "/login" : "/admin/login");
   }
 
   return (
-    <AdminShell userEmail={user.email || "Admin"} isSubdomain={isSubdomain}>
+    <AdminShell
+      userEmail={user.email || "Admin"}
+      isSubdomain={isSubdomain}
+      isOwner={isOwner}
+    >
       {children}
     </AdminShell>
   );

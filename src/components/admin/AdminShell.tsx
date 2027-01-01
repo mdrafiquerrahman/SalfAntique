@@ -13,6 +13,7 @@ import {
   ShoppingBag,
   Mail,
   Settings,
+  ShieldCheck,
   LogOut,
   ExternalLink,
   Menu,
@@ -20,23 +21,26 @@ import {
 } from "lucide-react";
 
 const NAV_ITEMS = [
-  { slug: "", label: "Dashboard", icon: LayoutDashboard },
-  { slug: "/products", label: "Products", icon: Gem },
-  { slug: "/categories", label: "Categories", icon: FolderTree },
-  { slug: "/banners", label: "Banners & Hero", icon: ImageIcon },
-  { slug: "/coupons", label: "Coupons", icon: TicketPercent },
-  { slug: "/orders", label: "Orders", icon: ShoppingBag },
-  { slug: "/inquiries", label: "Inquiries & List", icon: Mail },
-  { slug: "/settings", label: "Settings", icon: Settings },
+  { slug: "", label: "Dashboard", icon: LayoutDashboard, ownerOnly: false },
+  { slug: "/products", label: "Products", icon: Gem, ownerOnly: false },
+  { slug: "/categories", label: "Categories", icon: FolderTree, ownerOnly: false },
+  { slug: "/banners", label: "Banners & Hero", icon: ImageIcon, ownerOnly: false },
+  { slug: "/coupons", label: "Coupons", icon: TicketPercent, ownerOnly: false },
+  { slug: "/orders", label: "Orders", icon: ShoppingBag, ownerOnly: false },
+  { slug: "/inquiries", label: "Inquiries & List", icon: Mail, ownerOnly: false },
+  { slug: "/admins", label: "Manage Admins", icon: ShieldCheck, ownerOnly: true },
+  { slug: "/settings", label: "Settings", icon: Settings, ownerOnly: false },
 ];
 
 export default function AdminShell({
   userEmail,
   isSubdomain = false,
+  isOwner = false,
   children,
 }: {
   userEmail: string;
   isSubdomain?: boolean;
+  isOwner?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -74,7 +78,7 @@ export default function AdminShell({
       </div>
 
       <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.filter((item) => !item.ownerOnly || isOwner).map((item) => {
           const Icon = item.icon;
           const href = `${prefix}${item.slug}` || "/";
           const active =

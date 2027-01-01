@@ -247,18 +247,29 @@ export async function verifyAdminSession() {
   const { data: userData, error: userError } = await supabase.auth.getUser();
 
   if (userError || !userData.user) {
-    return { isAuthenticated: false, isAdmin: false, user: null, supabase };
+    return {
+      isAuthenticated: false,
+      isAdmin: false,
+      isOwner: false,
+      role: null as "owner" | "admin" | null,
+      user: null,
+      supabase,
+    };
   }
 
   const { data: adminRow } = await supabase
     .from("admin_users")
-    .select("user_id, email")
+    .select("user_id, email, role")
     .eq("user_id", userData.user.id)
     .maybeSingle();
+
+  const role = (adminRow?.role as "owner" | "admin" | undefined) ?? null;
 
   return {
     isAuthenticated: true,
     isAdmin: Boolean(adminRow),
+    isOwner: role === "owner",
+    role,
     user: userData.user,
     supabase,
   };

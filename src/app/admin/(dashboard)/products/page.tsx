@@ -1,9 +1,21 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import ImageUploader from "@/components/admin/ImageUploader";
-import { Plus, Pencil, Trash2, X, Search, Loader2, Check } from "lucide-react";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  X,
+  Search,
+  Loader2,
+  Check,
+  Copy,
+  ExternalLink,
+  Minus,
+} from "lucide-react";
 import type { EraTimeline, Gemstone, ProductSpecs } from "@/lib/types";
 
 interface AdminProductRow {
@@ -66,12 +78,17 @@ function slugify(text: string) {
     .replace(/^-+|-+$/g, "");
 }
 
-export default function AdminProductsPage() {
+function AdminProductsContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialCategory = searchParams.get("category") || "all";
+  const shouldOpenNew = searchParams.get("new") === "1";
+
   const [products, setProducts] = useState<AdminProductRow[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [catFilter, setCatFilter] = useState("all");
+  const [catFilter, setCatFilter] = useState(initialCategory);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState<Omit<AdminProductRow, "id">>(EMPTY_FORM);
@@ -79,14 +96,16 @@ export default function AdminProductsPage() {
   const [error, setError] = useState<string | null>(null);
   const [newGalleryUrl, setNewGalleryUrl] = useState("");
   const [toast, setToast] = useState<string | null>(null);
+  const [inlinePriceId, setInlinePriceId] = useState<string | null>(null);
+  const [inlinePriceVal, setInlinePriceVal] = useState<string>("");
+  const [handledAutoNew, setHandledAutoNew] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
   };
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
+  const reloadData = async () => {
     const supabase = createClient();
     const [prodRes, catRes] = await Promise.all([
       supabase
@@ -98,18 +117,60 @@ export default function AdminProductsPage() {
     ]);
     if (prodRes.data) setProducts(prodRes.data as AdminProductRow[]);
     if (catRes.data) setCategories(catRes.data as CategoryOption[]);
-    setLoading(false);
-  }, []);
+  };
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    let active = true;
+    const load = async () => {
+      const supabase = createClient();
+      const [prodRes, catRes] = await Promise.all([
+        supabase
+          .from("products")
+          .select("*")
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: false }),
+        supabase.from("categories").select("slug, name").order("sort_order", { ascending: true }),
+      ]);
+      if (!active) return;
+      const loadedProducts = (prodRes.data as AdminProductRow[]) || [];
+      const loadedCategories = (catRes.data as CategoryOption[]) || [];
+      setProducts(loadedProducts);
+      setCategories(loadedCategories);
+      setLoading(false);
 
-  const openCreate = () => {
+      if (shouldOpenNew && !handledAutoNew) {
+        setHandledAutoNew(true);
+        const preselectedCategory =
+          initialCategory !== "all"
+            ? initialCategory
+            : loadedCategories[0]?.slug || "necklace";
+        setEditingId(null);
+        setForm({
+          ...EMPTY_FORM,
+          category: preselectedCategory,
+          sort_order: loadedProducts.length,
+        });
+        setError(null);
+        setModalOpen(true);
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [initialCategory, shouldOpenNew, handledAutoNew]);
+
+  const openCreate = (presetCategory?: string) => {
     setEditingId(null);
+    const chosenCat =
+      presetCategory && presetCategory !== "all"
+        ? presetCategory
+        : catFilter !== "all"
+          ? catFilter
+          : categories[0]?.slug || "necklace";
     setForm({
       ...EMPTY_FORM,
-      category: categories[0]?.slug || "necklace",
+      category: chosenCat,
       sort_order: products.length,
     });
     setError(null);
@@ -138,6 +199,34 @@ export default function AdminProductsPage() {
       specs: p.specs || { metal: "", weight: "", condition: "", origin: "" },
       is_active: p.is_active,
       sort_order: p.sort_order,
+    });
+    setError(null);
+    setModalOpen(true);
+  };
+
+  const openDuplicate = (p: AdminProductRow) => {
+    const suffix = Math.random().toString(36).slice(2, 5);
+    setEditingId(null);
+    setForm({
+      slug: `${p.slug}-copy-${suffix}`,
+      name: `${p.name} (Copy)`,
+      category: p.category,
+      era: p.era,
+      price: p.price,
+      compare_at_price: p.compare_at_price,
+      story: p.story || "",
+      curator_note: p.curator_note || "",
+      gemstones: Array.isArray(p.gemstones) ? p.gemstones : [],
+      image: p.image || "",
+      secondary_images: Array.isArray(p.secondary_images) ? p.secondary_images : [],
+      hallmark_image: p.hallmark_image || "",
+      timeline: Array.isArray(p.timeline) ? p.timeline : [],
+      is_ready_to_ship: p.is_ready_to_ship,
+      is_featured: false,
+      stock_quantity: p.stock_quantity,
+      specs: p.specs || { metal: "", weight: "", condition: "", origin: "" },
+      is_active: true,
+      sort_order: products.length,
     });
     setError(null);
     setModalOpen(true);
@@ -182,11 +271,40 @@ export default function AdminProductsPage() {
       }
 
       setModalOpen(false);
-      fetchData();
+      await reloadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save product.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const saveInlinePrice = async (p: AdminProductRow) => {
+    const newPrice = Math.max(0, Math.round(Number(inlinePriceVal) || 0));
+    setInlinePriceId(null);
+    if (newPrice === p.price) return;
+    const supabase = createClient();
+    const { error: err } = await supabase.from("products").update({ price: newPrice }).eq("id", p.id);
+    if (!err) {
+      setProducts((prev) =>
+        prev.map((item) => (item.id === p.id ? { ...item, price: newPrice } : item))
+      );
+      showToast(`Price updated to ₹${newPrice.toLocaleString("en-IN")}`);
+    }
+  };
+
+  const adjustStock = async (p: AdminProductRow, delta: number) => {
+    const next = Math.max(0, p.stock_quantity + delta);
+    if (next === p.stock_quantity) return;
+    const supabase = createClient();
+    const { error: err } = await supabase
+      .from("products")
+      .update({ stock_quantity: next })
+      .eq("id", p.id);
+    if (!err) {
+      setProducts((prev) =>
+        prev.map((item) => (item.id === p.id ? { ...item, stock_quantity: next } : item))
+      );
     }
   };
 
@@ -198,7 +316,7 @@ export default function AdminProductsPage() {
       alert(err.message);
     } else {
       showToast("Product deleted.");
-      fetchData();
+      await reloadData();
     }
   };
 
@@ -218,6 +336,11 @@ export default function AdminProductsPage() {
     }
   };
 
+  const activeCategoryName =
+    catFilter === "all"
+      ? null
+      : categories.find((c) => c.slug === catFilter)?.name || catFilter;
+
   const filtered = products.filter((p) => {
     const matchesSearch =
       !search.trim() ||
@@ -226,6 +349,14 @@ export default function AdminProductsPage() {
     const matchesCat = catFilter === "all" || p.category === catFilter;
     return matchesSearch && matchesCat;
   });
+
+  const clearCategoryFilter = () => {
+    setCatFilter("all");
+    const isSubdomain =
+      typeof window !== "undefined" &&
+      window.location.hostname.toLowerCase().startsWith("admin.");
+    router.replace(isSubdomain ? "/products" : "/admin/products");
+  };
 
   return (
     <div className="space-y-6">
@@ -238,22 +369,25 @@ export default function AdminProductsPage() {
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl text-gray-900">Products</h1>
+          <h1 className="font-serif text-3xl text-gray-900">
+            {activeCategoryName ? `${activeCategoryName} Products` : "Products"}
+          </h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            {products.length} products in database. Changes reflect live on the website.
+            {filtered.length} shown of {products.length} total. Click any price to quick-edit!
           </p>
         </div>
         <button
           type="button"
-          onClick={openCreate}
+          onClick={() => openCreate(catFilter)}
           className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#0f2d1f] text-white text-xs font-semibold uppercase tracking-wider hover:bg-[#194531] transition-colors"
         >
-          <Plus className="w-4 h-4" /> Add Product
+          <Plus className="w-4 h-4" />
+          {activeCategoryName ? `Add to ${activeCategoryName}` : "Add Product"}
         </button>
       </div>
 
       {/* Filters */}
-      <div className="bg-white border border-gray-200 rounded-xl p-4 flex flex-col sm:flex-row gap-3">
+      <div className="bg-white border border-gray-200 rounded-xl p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -276,6 +410,15 @@ export default function AdminProductsPage() {
             </option>
           ))}
         </select>
+        {catFilter !== "all" ? (
+          <button
+            type="button"
+            onClick={clearCategoryFilter}
+            className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-medium text-gray-600 bg-gray-100 hover:bg-gray-200"
+          >
+            <X className="w-3.5 h-3.5" /> Show All
+          </button>
+        ) : null}
       </div>
 
       {/* Table */}
@@ -285,7 +428,21 @@ export default function AdminProductsPage() {
             <Loader2 className="w-6 h-6 animate-spin text-[#0f2d1f]" />
           </div>
         ) : filtered.length === 0 ? (
-          <p className="p-10 text-center text-sm text-gray-400">No products found.</p>
+          <div className="p-12 text-center space-y-4">
+            <p className="text-sm text-gray-500">
+              {activeCategoryName
+                ? `No products in "${activeCategoryName}" yet.`
+                : "No products match your search."}
+            </p>
+            <button
+              type="button"
+              onClick={() => openCreate(catFilter)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#0f2d1f] text-white text-xs font-semibold uppercase tracking-wider hover:bg-[#194531]"
+            >
+              <Plus className="w-4 h-4" />
+              {activeCategoryName ? `Add First Product in ${activeCategoryName}` : "Add Product"}
+            </button>
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -293,7 +450,7 @@ export default function AdminProductsPage() {
                 <tr>
                   <th className="text-left px-4 py-3">Product</th>
                   <th className="text-left px-4 py-3">Category / Era</th>
-                  <th className="text-left px-4 py-3">Price</th>
+                  <th className="text-left px-4 py-3">Price (Click to edit)</th>
                   <th className="text-left px-4 py-3">Stock</th>
                   <th className="text-left px-4 py-3">Status</th>
                   <th className="text-right px-4 py-3">Actions</th>
@@ -321,26 +478,90 @@ export default function AdminProductsPage() {
                       <p className="text-[11px] text-gray-400">{p.era}</p>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">
-                      <span className={`font-semibold ${p.price <= 1 ? "text-amber-600" : "text-gray-900"}`}>
-                        ₹{p.price.toLocaleString("en-IN")}
-                      </span>
-                      {p.price <= 1 ? (
-                        <span className="ml-1.5 text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-semibold">
-                          TEST
-                        </span>
-                      ) : null}
-                      {p.compare_at_price ? (
-                        <p className="text-[11px] text-gray-400 line-through">
-                          ₹{p.compare_at_price.toLocaleString("en-IN")}
-                        </p>
-                      ) : null}
+                      {inlinePriceId === p.id ? (
+                        <div className="inline-flex items-center gap-1">
+                          <span className="text-gray-500">₹</span>
+                          <input
+                            type="number"
+                            min={0}
+                            autoFocus
+                            value={inlinePriceVal}
+                            onChange={(e) => setInlinePriceVal(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") void saveInlinePrice(p);
+                              if (e.key === "Escape") setInlinePriceId(null);
+                            }}
+                            className="w-20 border border-[#0f2d1f] rounded px-2 py-1 text-xs focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void saveInlinePrice(p)}
+                            className="p-1 bg-[#0f2d1f] text-white rounded"
+                            title="Save price"
+                          >
+                            <Check className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setInlinePriceId(p.id);
+                            setInlinePriceVal(String(p.price));
+                          }}
+                          title="Click to quick-edit price"
+                          className="text-left hover:bg-amber-50 px-1.5 py-0.5 rounded -ml-1.5 transition-colors"
+                        >
+                          <span
+                            className={`font-semibold ${p.price <= 1 ? "text-amber-600" : "text-gray-900"}`}
+                          >
+                            ₹{p.price.toLocaleString("en-IN")}
+                          </span>
+                          {p.price <= 1 ? (
+                            <span className="ml-1.5 text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-semibold">
+                              TEST
+                            </span>
+                          ) : null}
+                          {p.compare_at_price ? (
+                            <p className="text-[11px] text-gray-400 line-through">
+                              ₹{p.compare_at_price.toLocaleString("en-IN")}
+                            </p>
+                          ) : null}
+                        </button>
+                      )}
                     </td>
-                    <td className="px-4 py-3 whitespace-nowrap text-gray-700">{p.stock_quantity}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5 border border-gray-200 rounded-lg bg-white px-1 py-0.5">
+                        <button
+                          type="button"
+                          onClick={() => void adjustStock(p, -1)}
+                          className="p-1 text-gray-500 hover:text-gray-900"
+                          title="Decrease stock"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span
+                          className={`min-w-[24px] text-center text-xs font-semibold ${
+                            p.stock_quantity <= 2 ? "text-red-600" : "text-gray-800"
+                          }`}
+                        >
+                          {p.stock_quantity}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void adjustStock(p, 1)}
+                          className="p-1 text-gray-500 hover:text-gray-900"
+                          title="Increase stock"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <div className="flex flex-wrap gap-1.5">
                         <button
                           type="button"
-                          onClick={() => toggleFlag(p, "is_active")}
+                          onClick={() => void toggleFlag(p, "is_active")}
                           className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
                             p.is_active
                               ? "bg-green-100 text-green-800"
@@ -351,19 +572,36 @@ export default function AdminProductsPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => toggleFlag(p, "is_ready_to_ship")}
+                          onClick={() => void toggleFlag(p, "is_ready_to_ship")}
                           className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
                             p.is_ready_to_ship
                               ? "bg-blue-100 text-blue-800"
                               : "bg-gray-100 text-gray-500"
                           }`}
                         >
-                          {p.is_ready_to_ship ? "Ready" : "Made to order"}
+                          {p.is_ready_to_ship ? "Ready" : "Order"}
                         </button>
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1">
+                      <div className="inline-flex items-center gap-0.5">
+                        <a
+                          href={`https://ethenicglitz.com/products/${p.slug}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-2 text-gray-500 hover:bg-gray-100 hover:text-[#0f2d1f] rounded-lg"
+                          title="View live product"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => openDuplicate(p)}
+                          className="p-2 text-gray-600 hover:bg-gray-100 hover:text-[#0f2d1f] rounded-lg"
+                          title="Duplicate product"
+                        >
+                          <Copy className="w-4 h-4" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => openEdit(p)}
@@ -374,7 +612,7 @@ export default function AdminProductsPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(p)}
+                          onClick={() => void handleDelete(p)}
                           className="p-2 text-gray-600 hover:bg-red-50 hover:text-red-600 rounded-lg"
                           title="Delete"
                         >
@@ -398,7 +636,11 @@ export default function AdminProductsPage() {
               <h2 className="font-serif text-2xl text-gray-900">
                 {editingId ? "Edit Product" : "Add New Product"}
               </h2>
-              <button type="button" onClick={() => setModalOpen(false)} className="p-1 text-gray-400 hover:text-gray-700">
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1 text-gray-400 hover:text-gray-700"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -566,9 +808,16 @@ export default function AdminProductsPage() {
                 {form.secondary_images.length > 0 ? (
                   <div className="flex flex-wrap gap-2 pt-1">
                     {form.secondary_images.map((url, idx) => (
-                      <div key={`${url}-${idx}`} className="relative w-16 h-16 rounded-lg overflow-hidden border border-gray-200">
+                      <div
+                        key={`${url}-${idx}`}
+                        className="relative w-16 h-16 rounded-lg overflow-hidden border border-gray-200"
+                      >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={url} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
+                        <img
+                          src={url}
+                          alt={`Gallery ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                        />
                         <button
                           type="button"
                           onClick={() =>
@@ -606,7 +855,9 @@ export default function AdminProductsPage() {
                   <textarea
                     rows={2}
                     value={form.curator_note || ""}
-                    onChange={(e) => setForm((prev) => ({ ...prev, curator_note: e.target.value }))}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, curator_note: e.target.value }))
+                    }
                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#0f2d1f]"
                   />
                 </div>
@@ -693,5 +944,19 @@ export default function AdminProductsPage() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+export default function AdminProductsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-12 flex justify-center">
+          <Loader2 className="w-6 h-6 animate-spin text-[#0f2d1f]" />
+        </div>
+      }
+    >
+      <AdminProductsContent />
+    </Suspense>
   );
 }

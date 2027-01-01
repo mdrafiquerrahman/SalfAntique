@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { verifyAdminSession } from "@/lib/supabase/data";
 import {
   Gem,
@@ -14,6 +15,14 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function AdminOverviewPage() {
+  const headerStore = await headers();
+  const host = (headerStore.get("host") || "").toLowerCase();
+  const isSubdomain =
+    host === "admin.ethenicglitz.com" ||
+    host.startsWith("admin.localhost") ||
+    host.startsWith("admin.");
+  const prefix = isSubdomain ? "" : "/admin";
+
   const { supabase } = await verifyAdminSession();
 
   const [
@@ -57,42 +66,42 @@ export default async function AdminOverviewPage() {
       value: allProducts.length,
       sub: `${allProducts.filter((p) => p.is_active).length} active`,
       icon: Gem,
-      href: "/admin/products",
+      href: `${prefix}/products`,
     },
     {
       label: "Categories",
       value: categoriesRes.count ?? 0,
       sub: "Managed collections",
       icon: FolderTree,
-      href: "/admin/categories",
+      href: `${prefix}/categories`,
     },
     {
       label: "Recent Revenue",
       value: `₹${paidRevenue.toLocaleString("en-IN")}`,
       sub: `${recentOrders.filter((o) => o.payment_status === "paid").length} paid orders`,
       icon: IndianRupee,
-      href: "/admin/orders",
+      href: `${prefix}/orders`,
     },
     {
       label: "Active Coupons",
       value: allCoupons.filter((c) => c.is_active).length,
       sub: `${allCoupons.length} total`,
       icon: TicketPercent,
-      href: "/admin/coupons",
+      href: `${prefix}/coupons`,
     },
     {
       label: "Recent Inquiries",
       value: recentInquiries.length,
       sub: `${recentInquiries.filter((i) => i.status === "new").length} unread`,
       icon: Mail,
-      href: "/admin/inquiries",
+      href: `${prefix}/inquiries`,
     },
     {
       label: "Subscribers",
       value: subscribersRes.count ?? 0,
       sub: "Newsletter audience",
       icon: Users,
-      href: "/admin/inquiries",
+      href: `${prefix}/inquiries`,
     },
   ];
 
@@ -105,12 +114,20 @@ export default async function AdminOverviewPage() {
             Manage products, prices, banners, coupons, orders, and store settings for ethenicglitz.com.
           </p>
         </div>
-        <Link
-          href="/admin/products"
-          className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#0f2d1f] text-white text-xs font-semibold uppercase tracking-wider hover:bg-[#194531] transition-colors"
-        >
-          + Add Product
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`${prefix}/categories`}
+            className="inline-flex items-center justify-center px-4 py-2.5 rounded-lg border border-gray-300 bg-white text-gray-800 text-xs font-semibold uppercase tracking-wider hover:bg-gray-50 transition-colors"
+          >
+            Manage Categories
+          </Link>
+          <Link
+            href={`${prefix}/products?new=1`}
+            className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-[#0f2d1f] text-white text-xs font-semibold uppercase tracking-wider hover:bg-[#194531] transition-colors"
+          >
+            + Add Product
+          </Link>
+        </div>
       </div>
 
       {oneRupeeProducts.length > 0 ? (
@@ -122,12 +139,12 @@ export default async function AdminOverviewPage() {
                 {oneRupeeProducts.length} products are priced at ₹1 (test price)!
               </p>
               <p className="text-xs text-amber-700 mt-0.5">
-                Update their real prices before promoting the live store.
+                Update their real prices directly by clicking the price on the Products page.
               </p>
             </div>
           </div>
           <Link
-            href="/admin/products"
+            href={`${prefix}/products`}
             className="text-xs font-semibold uppercase tracking-wider text-amber-900 underline shrink-0"
           >
             Fix Prices →
@@ -166,7 +183,7 @@ export default async function AdminOverviewPage() {
               <ShoppingBag className="w-4 h-4 text-[#0f2d1f]" />
               <h2 className="text-sm font-semibold text-gray-900">Recent Orders</h2>
             </div>
-            <Link href="/admin/orders" className="text-xs text-[#0f2d1f] font-medium hover:underline">
+            <Link href={`${prefix}/orders`} className="text-xs text-[#0f2d1f] font-medium hover:underline">
               View all
             </Link>
           </div>
@@ -200,7 +217,7 @@ export default async function AdminOverviewPage() {
               <Mail className="w-4 h-4 text-[#0f2d1f]" />
               <h2 className="text-sm font-semibold text-gray-900">Recent Inquiries</h2>
             </div>
-            <Link href="/admin/inquiries" className="text-xs text-[#0f2d1f] font-medium hover:underline">
+            <Link href={`${prefix}/inquiries`} className="text-xs text-[#0f2d1f] font-medium hover:underline">
               View all
             </Link>
           </div>

@@ -1,9 +1,19 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import ImageUploader from "@/components/admin/ImageUploader";
-import { Plus, Pencil, Trash2, X, Loader2, Check } from "lucide-react";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  X,
+  Loader2,
+  Check,
+  Eye,
+  Package,
+} from "lucide-react";
 
 interface AdminCategoryRow {
   id: string;
@@ -42,6 +52,7 @@ function slugify(s: string) {
 
 export default function AdminCategoriesPage() {
   const [rows, setRows] = useState<AdminCategoryRow[]>([]);
+  const [productCounts, setProductCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -49,26 +60,60 @@ export default function AdminCategoriesPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [prefix] = useState(() =>
+    typeof window !== "undefined" &&
+    window.location.hostname.toLowerCase().startsWith("admin.")
+      ? ""
+      : "/admin"
+  );
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
   };
 
-  const fetchRows = useCallback(async () => {
-    setLoading(true);
+  const reloadRows = async () => {
     const supabase = createClient();
-    const { data } = await supabase
-      .from("categories")
-      .select("*")
-      .order("sort_order", { ascending: true });
-    if (data) setRows(data as AdminCategoryRow[]);
-    setLoading(false);
-  }, []);
+    const [catRes, prodRes] = await Promise.all([
+      supabase.from("categories").select("*").order("sort_order", { ascending: true }),
+      supabase.from("products").select("category"),
+    ]);
+    if (catRes.data) setRows(catRes.data as AdminCategoryRow[]);
+    if (prodRes.data) {
+      const counts: Record<string, number> = {};
+      for (const p of prodRes.data as { category: string }[]) {
+        const key = (p.category || "").toLowerCase();
+        counts[key] = (counts[key] || 0) + 1;
+      }
+      setProductCounts(counts);
+    }
+  };
 
   useEffect(() => {
-    fetchRows();
-  }, [fetchRows]);
+    let active = true;
+    const load = async () => {
+      const supabase = createClient();
+      const [catRes, prodRes] = await Promise.all([
+        supabase.from("categories").select("*").order("sort_order", { ascending: true }),
+        supabase.from("products").select("category"),
+      ]);
+      if (!active) return;
+      if (catRes.data) setRows(catRes.data as AdminCategoryRow[]);
+      if (prodRes.data) {
+        const counts: Record<string, number> = {};
+        for (const p of prodRes.data as { category: string }[]) {
+          const key = (p.category || "").toLowerCase();
+          counts[key] = (counts[key] || 0) + 1;
+        }
+        setProductCounts(counts);
+      }
+      setLoading(false);
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,7 +132,7 @@ export default function AdminCategoriesPage() {
         showToast("Category created!");
       }
       setModalOpen(false);
-      fetchRows();
+      await reloadRows();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save category.");
     } finally {
@@ -96,13 +141,32 @@ export default function AdminCategoriesPage() {
   };
 
   const handleDelete = async (r: AdminCategoryRow) => {
-    if (!confirm(`Delete category "${r.name}"?`)) return;
+    const count = productCounts[r.slug.toLowerCase()] || 0;
+    const warning =
+      count > 0
+        ? `Delete category "${r.name}"?\n\nNote: ${count} product(s) are linked to this category. Those products won't be deleted, you can reassign them later.`
+        : `Delete category "${r.name}"?`;
+    if (!confirm(warning)) return;
     const supabase = createClient();
     const { error: err } = await supabase.from("categories").delete().eq("id", r.id);
     if (err) alert(err.message);
     else {
       showToast("Category deleted.");
-      fetchRows();
+      await reloadRows();
+    }
+  };
+
+  const toggleActive = async (r: AdminCategoryRow) => {
+    const supabase = createClient();
+    const { error: err } = await supabase
+      .from("categories")
+      .update({ is_active: !r.is_active })
+      .eq("id", r.id);
+    if (!err) {
+      setRows((prev) =>
+        prev.map((item) => (item.id === r.id ? { ...item, is_active: !r.is_active } : item))
+      );
+      showToast(!r.is_active ? "Category shown on store." : "Category hidden.");
     }
   };
 
@@ -118,7 +182,7 @@ export default function AdminCategoriesPage() {
         <div>
           <h1 className="font-serif text-3xl text-gray-900">Categories</h1>
           <p className="text-sm text-gray-500 mt-0.5">
-            Control which categories appear in Quick Bar, Shop by Category, and Navigation.
+            Add products directly inside any category, or control where categories appear on the website.
           </p>
         </div>
         <button
@@ -129,84 +193,129 @@ export default function AdminCategoriesPage() {
             setError(null);
             setModalOpen(true);
           }}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#0f2d1f] text-white text-xs font-semibold uppercase tracking-wider hover:bg-[#194531]"
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#0f2d1f] text-white text-xs font-semibold uppercase tracking-wider hover:bg-[#194531]"
         >
           <Plus className="w-4 h-4" /> Add Category
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {loading ? (
           <div className="col-span-full py-12 flex justify-center">
             <Loader2 className="w-6 h-6 animate-spin text-[#0f2d1f]" />
           </div>
+        ) : rows.length === 0 ? (
+          <div className="col-span-full bg-white border border-gray-200 rounded-xl p-12 text-center">
+            <p className="text-sm text-gray-500">No categories yet. Create your first category!</p>
+          </div>
         ) : (
-          rows.map((r) => (
-            <div key={r.id} className="bg-white border border-gray-200 rounded-xl overflow-hidden flex flex-col">
-              <div className="h-36 bg-gray-100 relative">
-                {r.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={r.image} alt={r.name} className="w-full h-full object-cover" />
-                ) : null}
-                <span
-                  className={`absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
-                    r.is_active ? "bg-green-600 text-white" : "bg-gray-700 text-white"
-                  }`}
-                >
-                  {r.is_active ? "Active" : "Hidden"}
-                </span>
-              </div>
-              <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                <div>
-                  <h3 className="font-serif text-lg text-gray-900">{r.name}</h3>
-                  <p className="text-xs text-gray-400">/{r.slug} • Order {r.sort_order}</p>
-                  <div className="flex flex-wrap gap-1 mt-2">
-                    {r.show_in_quick_bar ? (
-                      <span className="text-[10px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded">Quick Bar</span>
-                    ) : null}
-                    {r.show_in_shop_by ? (
-                      <span className="text-[10px] bg-purple-50 text-purple-700 px-2 py-0.5 rounded">Shop By</span>
-                    ) : null}
-                    {r.show_in_nav ? (
-                      <span className="text-[10px] bg-amber-50 text-amber-700 px-2 py-0.5 rounded">Nav</span>
-                    ) : null}
+          rows.map((r) => {
+            const count = productCounts[r.slug.toLowerCase()] || 0;
+            return (
+              <div
+                key={r.id}
+                className="bg-white border border-gray-200 rounded-xl overflow-hidden flex flex-col hover:border-[#c5a059]/70 transition-colors"
+              >
+                <div className="h-40 bg-gray-100 relative">
+                  {r.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={r.image} alt={r.name} className="w-full h-full object-cover" />
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => toggleActive(r)}
+                    title="Click to toggle visibility"
+                    className={`absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase shadow-sm cursor-pointer ${
+                      r.is_active ? "bg-green-600 text-white" : "bg-gray-700 text-white"
+                    }`}
+                  >
+                    {r.is_active ? "Active" : "Hidden"}
+                  </button>
+                  <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 bg-black/70 backdrop-blur-sm text-white px-2.5 py-1 rounded-full text-[11px] font-medium">
+                    <Package className="w-3 h-3" />
+                    {count} {count === 1 ? "Product" : "Products"}
+                  </span>
+                </div>
+
+                <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+                  <div>
+                    <h3 className="font-serif text-xl text-gray-900">{r.name}</h3>
+                    <p className="text-xs text-gray-400">/{r.slug} • Order {r.sort_order}</p>
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      {r.show_in_quick_bar ? (
+                        <span className="text-[10px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-medium">
+                          Quick Bar
+                        </span>
+                      ) : null}
+                      {r.show_in_shop_by ? (
+                        <span className="text-[10px] bg-purple-50 text-purple-700 px-2 py-0.5 rounded font-medium">
+                          Shop By
+                        </span>
+                      ) : null}
+                      {r.show_in_nav ? (
+                        <span className="text-[10px] bg-amber-50 text-amber-700 px-2 py-0.5 rounded font-medium">
+                          Nav Menu
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {/* Direct Product Shortcuts */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <Link
+                      href={`${prefix}/products?category=${encodeURIComponent(r.slug)}`}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-gray-50 hover:border-gray-300 transition-colors"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      View ({count})
+                    </Link>
+                    <Link
+                      href={`${prefix}/products?category=${encodeURIComponent(r.slug)}&new=1`}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#0f2d1f] text-white text-xs font-semibold hover:bg-[#194531] transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add Product
+                    </Link>
+                  </div>
+
+                  <div className="flex justify-end gap-1 pt-2 border-t border-gray-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingId(r.id);
+                        setForm({
+                          slug: r.slug,
+                          name: r.name,
+                          description: r.description,
+                          image: r.image,
+                          count_label: r.count_label,
+                          show_in_quick_bar: r.show_in_quick_bar,
+                          show_in_shop_by: r.show_in_shop_by,
+                          show_in_nav: r.show_in_nav,
+                          sort_order: r.sort_order,
+                          is_active: r.is_active,
+                        });
+                        setError(null);
+                        setModalOpen(true);
+                      }}
+                      title="Edit Category"
+                      className="p-2 text-gray-600 hover:bg-gray-100 hover:text-[#0f2d1f] rounded-lg"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(r)}
+                      title="Delete Category"
+                      className="p-2 text-gray-600 hover:bg-red-50 hover:text-red-600 rounded-lg"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
-                <div className="flex justify-end gap-1 pt-2 border-t border-gray-100">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingId(r.id);
-                      setForm({
-                        slug: r.slug,
-                        name: r.name,
-                        description: r.description,
-                        image: r.image,
-                        count_label: r.count_label,
-                        show_in_quick_bar: r.show_in_quick_bar,
-                        show_in_shop_by: r.show_in_shop_by,
-                        show_in_nav: r.show_in_nav,
-                        sort_order: r.sort_order,
-                        is_active: r.is_active,
-                      });
-                      setError(null);
-                      setModalOpen(true);
-                    }}
-                    className="p-2 text-gray-600 hover:bg-gray-100 rounded-lg"
-                  >
-                    <Pencil className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(r)}
-                    className="p-2 text-gray-600 hover:bg-red-50 hover:text-red-600 rounded-lg"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 
@@ -223,7 +332,9 @@ export default function AdminCategoriesPage() {
               {error ? <p className="text-xs text-red-600 bg-red-50 p-3 rounded-lg">{error}</p> : null}
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase text-gray-600 mb-1">Name *</label>
+                  <label className="block text-xs font-semibold uppercase text-gray-600 mb-1">
+                    Name *
+                  </label>
                   <input
                     required
                     type="text"
@@ -239,7 +350,9 @@ export default function AdminCategoriesPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase text-gray-600 mb-1">Slug *</label>
+                  <label className="block text-xs font-semibold uppercase text-gray-600 mb-1">
+                    Slug *
+                  </label>
                   <input
                     required
                     type="text"
@@ -251,7 +364,9 @@ export default function AdminCategoriesPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase text-gray-600 mb-1">Subtitle / Count Label</label>
+                  <label className="block text-xs font-semibold uppercase text-gray-600 mb-1">
+                    Subtitle / Count Label
+                  </label>
                   <input
                     type="text"
                     placeholder="e.g. 50+ Pieces"
@@ -261,11 +376,15 @@ export default function AdminCategoriesPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase text-gray-600 mb-1">Sort Order</label>
+                  <label className="block text-xs font-semibold uppercase text-gray-600 mb-1">
+                    Sort Order
+                  </label>
                   <input
                     type="number"
                     value={form.sort_order}
-                    onChange={(e) => setForm((prev) => ({ ...prev, sort_order: Number(e.target.value) }))}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, sort_order: Number(e.target.value) }))
+                    }
                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
                   />
                 </div>
@@ -281,7 +400,9 @@ export default function AdminCategoriesPage() {
                   <input
                     type="checkbox"
                     checked={form.show_in_quick_bar}
-                    onChange={(e) => setForm((prev) => ({ ...prev, show_in_quick_bar: e.target.checked }))}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, show_in_quick_bar: e.target.checked }))
+                    }
                   />
                   Quick Bar
                 </label>
@@ -289,7 +410,9 @@ export default function AdminCategoriesPage() {
                   <input
                     type="checkbox"
                     checked={form.show_in_shop_by}
-                    onChange={(e) => setForm((prev) => ({ ...prev, show_in_shop_by: e.target.checked }))}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, show_in_shop_by: e.target.checked }))
+                    }
                   />
                   Shop by Category
                 </label>
@@ -297,7 +420,9 @@ export default function AdminCategoriesPage() {
                   <input
                     type="checkbox"
                     checked={form.show_in_nav}
-                    onChange={(e) => setForm((prev) => ({ ...prev, show_in_nav: e.target.checked }))}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, show_in_nav: e.target.checked }))
+                    }
                   />
                   Nav Menu
                 </label>
@@ -305,13 +430,19 @@ export default function AdminCategoriesPage() {
                   <input
                     type="checkbox"
                     checked={form.is_active}
-                    onChange={(e) => setForm((prev) => ({ ...prev, is_active: e.target.checked }))}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, is_active: e.target.checked }))
+                    }
                   />
                   Active
                 </label>
               </div>
               <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
-                <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 text-xs uppercase border rounded-lg">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="px-4 py-2 text-xs uppercase border rounded-lg"
+                >
                   Cancel
                 </button>
                 <button
