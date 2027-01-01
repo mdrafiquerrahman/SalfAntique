@@ -20,7 +20,8 @@ export default function StorefrontChrome({
   navCategories?: CategoryRecord[];
 }) {
   const pathname = usePathname();
-  const isAdmin = isAdminHost || Boolean(pathname?.startsWith("/admin"));
+  const isAdmin =
+    isAdminHost || pathname === "/admin" || Boolean(pathname?.startsWith("/admin/"));
 
   if (isAdmin) {
     return <>{children}</>;

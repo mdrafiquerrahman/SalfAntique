@@ -26,7 +26,7 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
-  const isAdminPath = pathname.startsWith("/admin");
+  const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
 
   // Public storefront requests skip auth session checks for speed
   if (!isAdminSubdomain && !isAdminPath) {
