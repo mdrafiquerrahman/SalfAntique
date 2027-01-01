@@ -282,7 +282,7 @@ export default function NavBar() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.2 }}
-              className="absolute left-0 w-full bg-white border-b border-gray-100 shadow-xl z-40 overflow-hidden"
+              className="absolute left-0 w-full bg-white border-b border-gray-100 shadow-xl z-40 max-h-[calc(100vh-140px)] overflow-y-auto custom-scrollbar"
               onMouseEnter={() => setActiveMegaMenu(activeMegaMenu)}
               onMouseLeave={() => setActiveMegaMenu(null)}
             >
@@ -292,7 +292,7 @@ export default function NavBar() {
                     <h3 className="text-brilliant-green text-[11px] font-bold uppercase tracking-[0.2em] mb-6">
                       Shop by {activeMegaMenu}
                     </h3>
-                    <ul className="space-y-4">
+                    <ul className="space-y-4 max-h-[260px] overflow-y-auto pr-3 custom-scrollbar overscroll-contain">
                       {categories[activeMegaMenu as keyof typeof categories].map((item) => (
                         <li key={item.name}>
                           <Link 
