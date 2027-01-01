@@ -36,7 +36,9 @@ const QUESTIONS = [
   { field: "message", question: "Are there any specific details or historical periods you would like to discuss during our consultation?" },
 ];
 
-export default function AppointmentBot() {
+export default function AppointmentBot({ whatsapp }: { whatsapp?: string }) {
+  const waNumber = (whatsapp || "917977556989").replace(/\D/g, "") || "917977556989";
+  const waHref = `https://wa.me/${waNumber}`;
   const [isOpen, setIsOpen] = useState(false);
   const [step, setStep] = useState(0);
 
@@ -321,7 +323,7 @@ export default function AppointmentBot() {
                     </div>
                   </div>
                   <a 
-                    href="https://wa.me/917977556989" 
+                    href={waHref} 
                     target="_blank" 
                     rel="noopener noreferrer"
                     className="flex items-center justify-center gap-3 rounded-xl bg-[#25D366] py-4 text-[14px] font-bold text-white shadow-[0_10px_20px_rgba(37,211,102,0.2)] transition-all hover:scale-[1.02] hover:shadow-[0_15px_25px_rgba(37,211,102,0.3)] active:scale-[0.98]"
@@ -386,7 +388,7 @@ export default function AppointmentBot() {
                 <div className="mt-3 flex flex-col items-center gap-2">
                   <span className="text-[10px] font-bold tracking-[0.2em] text-gray-300 uppercase">or</span>
                   <a 
-                    href="https://wa.me/917977556989" 
+                    href={waHref} 
                     target="_blank" 
                     rel="noopener noreferrer"
                     className="flex items-center justify-center gap-2 rounded-xl bg-[#25D366]/10 border border-[#25D366]/20 py-2 px-6 text-[10px] font-bold tracking-[0.15em] text-[#25D366] hover:bg-[#25D366] hover:text-white transition-all duration-300 uppercase group shadow-sm hover:shadow-[#25D366]/20"

@@ -1,7 +1,11 @@
-"use client";
 import Link from "next/link";
+import { getSiteSettings } from "@/lib/supabase/data";
 
-export default function StoresPage() {
+export const dynamic = "force-dynamic";
+
+export default async function StoresPage() {
+  const settings = await getSiteSettings();
+
   return (
     <main className="min-h-screen bg-[#fdfdfc] py-20">
       <div className="mx-auto max-w-7xl px-4 lg:px-8">
@@ -10,12 +14,14 @@ export default function StoresPage() {
             Our Office
           </h1>
           <div className="mt-4 h-px w-20 bg-brilliant-green mx-auto opacity-30"></div>
-          
+
           <div className="mt-16 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             {/* Store Information */}
             <div className="text-left bg-white p-8 lg:p-12 border border-gray-100 shadow-sm rounded-2xl">
-              <h2 className="font-serif text-2xl text-gray-800 mb-6">Ethenic Glitz Boutique</h2>
-              
+              <h2 className="font-serif text-2xl text-gray-800 mb-6">
+                {settings.store_name} Boutique
+              </h2>
+
               <div className="space-y-8">
                 <div className="flex gap-4">
                   <div className="shrink-0 w-10 h-10 rounded-xl bg-brilliant-green/5 flex items-center justify-center">
@@ -26,15 +32,13 @@ export default function StoresPage() {
                   </div>
                   <div>
                     <h3 className="text-xs font-bold tracking-widest text-gray-400 uppercase mb-1">Address</h3>
-                    <a 
+                    <a
                       href="https://maps.google.com/?q=19.013641,73.036125"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-gray-600 font-serif text-lg leading-relaxed hover:text-brilliant-green transition-colors"
                     >
-                      Shop no 3 Raghunath apartment,<br />
-                      Fanaspada Gaon, Sector 19,<br />
-                      Belapur, Navi Mumbai, 400614
+                      {settings.address}
                     </a>
                   </div>
                 </div>
@@ -47,7 +51,7 @@ export default function StoresPage() {
                   </div>
                   <div>
                     <h3 className="text-xs font-bold tracking-widest text-gray-400 uppercase mb-1">Opening Hours</h3>
-                    <p className="text-gray-600 font-serif text-lg">Mon – Sat: 11:00 AM – 8:00 PM</p>
+                    <p className="text-gray-600 font-serif text-lg">{settings.opening_hours}</p>
                     <p className="text-gray-400 text-sm italic mt-1">Sunday by appointment only</p>
                   </div>
                 </div>
@@ -60,15 +64,15 @@ export default function StoresPage() {
                   </div>
                   <div>
                     <h3 className="text-xs font-bold tracking-widest text-gray-400 uppercase mb-1">Contact</h3>
-                    <p className="text-gray-600 font-serif text-lg">+91 79775 56989</p>
-                    <p className="text-gray-600 font-serif text-lg">rafiquerrahman66@gmail.com</p>
+                    <p className="text-gray-600 font-serif text-lg">{settings.phone}</p>
+                    <p className="text-gray-600 font-serif text-lg">{settings.email}</p>
                   </div>
                 </div>
               </div>
 
               <div className="mt-10">
-                <Link 
-                  href="/appointment" 
+                <Link
+                  href="/appointment"
                   className="inline-block bg-brilliant-green px-8 py-3 text-[11px] font-bold tracking-[0.2em] text-white uppercase hover:bg-opacity-90 transition-all rounded-xl"
                 >
                   Book a Visit

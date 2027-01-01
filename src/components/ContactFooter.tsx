@@ -1,8 +1,19 @@
 "use client";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import type { SiteSettingsRecord } from "@/lib/types";
 
-export default function ContactFooter() {
+export default function ContactFooter({ settings }: { settings?: SiteSettingsRecord }) {
+  const storeName = settings?.store_name || "Ethenic Glitz";
+  const address =
+    settings?.address ||
+    "Shop no 3 Raghunath apartment, Fanaspada Gaon, Sector 19, Belapur, Navi Mumbai, 400614";
+  const emailAddress = settings?.email || "rafiquerrahman66@gmail.com";
+  const instagramHandle = settings?.instagram_handle || "@salfantique";
+  const instagramUrl = settings?.instagram_url || "https://instagram.com/salfantique";
+  const phone = settings?.phone || "+91 79775 56989";
+  const telHref = `tel:${phone.replace(/[^\d+]/g, "")}`;
+
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
 
@@ -116,7 +127,7 @@ export default function ContactFooter() {
                 rel="noopener noreferrer"
                 className="text-xs leading-relaxed hover:text-muted-gold transition-colors"
               >
-                Shop no 3 Raghunath apartment, Fanaspada Gaon, Sector 19, Belapur, Navi Mumbai, 400614
+                {address}
               </a>
             </div>
           </div>
@@ -130,8 +141,8 @@ export default function ContactFooter() {
             </span>
             <div>
               <div className="text-parchment/60 text-xs uppercase tracking-widest">Email</div>
-              <a href="mailto:rafiquerrahman66@gmail.com" className="hover:text-muted-gold transition-colors text-xs">
-                rafiquerrahman66@gmail.com
+              <a href={`mailto:${emailAddress}`} className="hover:text-muted-gold transition-colors text-xs">
+                {emailAddress}
               </a>
             </div>
           </div>
@@ -146,12 +157,12 @@ export default function ContactFooter() {
             <div>
               <div className="text-parchment/60 text-xs uppercase tracking-widest">Instagram</div>
               <a
-                href="https://instagram.com/salfantique"
+                href={instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:text-muted-gold transition-colors text-xs"
               >
-                @salfantique
+                {instagramHandle}
               </a>
             </div>
           </div>
@@ -163,8 +174,8 @@ export default function ContactFooter() {
             </span>
             <div>
               <div className="text-parchment/60 text-xs uppercase tracking-widest">Phone</div>
-              <a href="tel:+917977556989" className="hover:text-muted-gold transition-colors text-xs">
-                +91 79775 56989
+              <a href={telHref} className="hover:text-muted-gold transition-colors text-xs">
+                {phone}
               </a>
             </div>
           </div>
@@ -175,7 +186,7 @@ export default function ContactFooter() {
       <div className="border-t border-muted-gold/10 py-8">
         <div className="mx-auto max-w-5xl px-6 text-center">
           <p className="text-parchment/60 text-xs uppercase tracking-widest">
-            © {new Date().getFullYear()} Ethenic Glitz. All rights reserved.
+            © {new Date().getFullYear()} {storeName}. All rights reserved.
           </p>
         </div>
       </div>

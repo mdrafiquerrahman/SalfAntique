@@ -5,7 +5,11 @@ import "./globals.css";
 import StorefrontChrome from "../components/StorefrontChrome";
 import { CartProvider } from "../context/CartContext";
 import { WishlistProvider } from "../context/WishlistContext";
-import { getActiveCategories, getSiteSettings } from "@/lib/supabase/data";
+import {
+  DEFAULT_SITE_SETTINGS,
+  getActiveCategories,
+  getSiteSettings,
+} from "@/lib/supabase/data";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -67,9 +71,9 @@ export default async function RootLayout({
     host.startsWith("admin.");
 
   const [settings, allCategories] = isAdminHost
-    ? [{ announcement_text: "" }, []]
+    ? [DEFAULT_SITE_SETTINGS, []]
     : await Promise.all([
-        getSiteSettings().catch(() => ({ announcement_text: "" })),
+        getSiteSettings().catch(() => DEFAULT_SITE_SETTINGS),
         getActiveCategories().catch(() => []),
       ]);
 
@@ -83,7 +87,7 @@ export default async function RootLayout({
         <CartProvider>
           <WishlistProvider>
             <StorefrontChrome
-              announcementText={settings.announcement_text}
+              settings={settings}
               isAdminHost={isAdminHost}
               navCategories={navCategories}
             >

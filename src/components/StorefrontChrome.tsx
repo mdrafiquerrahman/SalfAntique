@@ -6,16 +6,16 @@ import ContactFooter from "./ContactFooter";
 import AppointmentBot from "./AppointmentBot";
 import CartDrawer from "./CartDrawer";
 import TransitionLayout from "./TransitionLayout";
-import type { CategoryRecord } from "@/lib/types";
+import type { CategoryRecord, SiteSettingsRecord } from "@/lib/types";
 
 export default function StorefrontChrome({
   children,
-  announcementText,
+  settings,
   isAdminHost = false,
   navCategories = [],
 }: {
   children: React.ReactNode;
-  announcementText?: string;
+  settings?: SiteSettingsRecord;
   isAdminHost?: boolean;
   navCategories?: CategoryRecord[];
 }) {
@@ -26,6 +26,8 @@ export default function StorefrontChrome({
   if (isAdmin) {
     return <>{children}</>;
   }
+
+  const announcementText = settings?.announcement_text;
 
   return (
     <>
@@ -39,8 +41,8 @@ export default function StorefrontChrome({
         ) : null}
         <TransitionLayout>{children}</TransitionLayout>
       </main>
-      <ContactFooter />
-      <AppointmentBot />
+      <ContactFooter settings={settings} />
+      <AppointmentBot whatsapp={settings?.whatsapp} />
     </>
   );
 }
