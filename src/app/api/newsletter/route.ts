@@ -60,15 +60,44 @@ export async function POST(request: Request) {
       </div>
     `;
 
-    const recipient =
-      process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD ? email : adminEmail;
+    const isGmail = Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
+    const adminHtml = `
+      <div style="font-family: serif; padding: 24px; color: #1a1a15; background-color: #fdfdfc; border: 1px solid #c5a059;">
+        <h2 style="text-transform: uppercase; letter-spacing: 2px; margin-top: 0;">New Newsletter Subscriber</h2>
+        <p style="font-size: 16px;"><strong>Email:</strong> ${escapeHtml(email)}</p>
+        <p style="font-size: 12px; color: #666;">Saved in Supabase → Admin Panel → Inquiries &amp; List → Subscribers.</p>
+      </div>
+    `;
 
-    const result = await sendMail({
-      to: recipient,
-      replyTo: process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD ? adminEmail : email,
-      subject: "Welcome to the Ethenic Glitz Archive",
-      html,
-    });
+    let result;
+    if (isGmail) {
+      const [userRes] = await Promise.all([
+        sendMail({
+          to: email,
+          replyTo: adminEmail,
+          subject: "Welcome to the Ethenic Glitz Archive",
+          html,
+        }),
+        ...(email.toLowerCase() !== adminEmail.toLowerCase()
+          ? [
+              sendMail({
+                to: adminEmail,
+                replyTo: email,
+                subject: `[New Subscriber] ${email}`,
+                html: adminHtml,
+              }),
+            ]
+          : []),
+      ]);
+      result = userRes;
+    } else {
+      result = await sendMail({
+        to: adminEmail,
+        replyTo: email,
+        subject: "Welcome to the Ethenic Glitz Archive",
+        html,
+      });
+    }
 
     if (!result.sent && !savedToDb) {
       return NextResponse.json({ error: result.error || "Failed to send email." }, { status: 500 });
